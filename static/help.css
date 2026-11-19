@@ -56,3 +56,10 @@
 .help-chip{font:inherit;font-size:13px;font-weight:600;cursor:pointer;padding:6px 12px;border-radius:999px;
   color:var(--h-ink);background:transparent;border:1px solid var(--h-line)}
 .help-chip:hover{border-color:var(--h-accent);color:var(--h-accent)}
+.help-search-hits{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.help-search-hits:empty{margin:0}
+.help-hit{display:inline-block;padding:6px 11px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;
+  color:var(--h-accent);background:rgba(61,220,132,.10);border:1px solid rgba(61,220,132,.30)}
+.help-hit:hover{background:rgba(61,220,132,.18)}
+.help-hit-sub{font-weight:500;color:var(--h-ink);background:transparent;border-color:var(--h-line)}
+.help-hit-more{font-size:12px;color:var(--h-muted);align-self:center}

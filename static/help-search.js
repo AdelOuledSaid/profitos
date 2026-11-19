@@ -17,6 +17,7 @@
   if (!champ || !contenu) return;
 
   var compteur = document.getElementById('help-search-count');
+  var resultats = document.getElementById('help-search-hits');
   var sommaire = document.querySelector('.help-toc');
 
   // Découpe : chaque titre (h2 ou h3) emporte les éléments qui le suivent jusqu'au
@@ -49,6 +50,7 @@
     var mots = requete.split(/\s+/).filter(Boolean);
     var trouvees = 0;
     var idsVisibles = {};
+    var atteintes = [];
 
     sections.forEach(function (section) {
       var texte = sansAccents(section.texte);
@@ -56,6 +58,7 @@
       afficher(section, ok);
       if (ok) {
         trouvees += 1;
+        if (mots.length) atteintes.push(section);
         if (section.id) idsVisibles[section.id] = true;
         // une sous-section trouvée doit laisser visible le titre qui la porte
         if (section.niveau === 3) {
@@ -77,7 +80,28 @@
     if (compteur) {
       if (!mots.length) compteur.textContent = '';
       else if (!trouvees) compteur.textContent = 'Aucun passage ne contient ces mots.';
-      else compteur.textContent = trouvees + (trouvees > 1 ? ' passages trouvés' : ' passage trouvé');
+      else compteur.textContent = trouvees + (trouvees > 1 ? ' passages trouvés — cliquez pour y aller :' : ' passage trouvé :');
+    }
+
+    // Les résultats sont filtrés plus bas, souvent hors de l'écran : sans cette liste,
+    // on tape et rien ne semble se produire là où l'on regarde.
+    if (resultats) {
+      resultats.textContent = '';
+      atteintes.slice(0, 14).forEach(function (section) {
+        var li = document.createElement('li');
+        var lien = document.createElement('a');
+        lien.textContent = (section.titre.textContent || '').trim();
+        lien.href = section.id ? '#' + section.id : '#contenu';
+        lien.className = 'help-hit' + (section.niveau === 3 ? ' help-hit-sub' : '');
+        li.appendChild(lien);
+        resultats.appendChild(li);
+      });
+      if (atteintes.length > 14) {
+        var reste = document.createElement('li');
+        reste.className = 'help-hit-more';
+        reste.textContent = '… et ' + (atteintes.length - 14) + ' autres, plus bas dans la page.';
+        resultats.appendChild(reste);
+      }
     }
   }
 

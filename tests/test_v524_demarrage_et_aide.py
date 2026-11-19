@@ -128,3 +128,21 @@ def test_the_search_filters_the_table_of_contents_too():
 def test_the_search_ignores_accents():
     """« trésorerie » doit se trouver en tapant « tresorerie »."""
     assert "normalize('NFD')" in SEARCH_JS
+
+
+def test_the_search_lists_the_matching_sections_right_under_the_field():
+    """v525 — La recherche filtrait bien, mais tout se passait plus bas, hors de l'écran :
+    on tapait et rien ne bougeait là où l'on regarde. Les titres trouvés s'affichent
+    maintenant sous le champ, cliquables."""
+    assert 'id="help-search-hits"' in HELP
+    assert "document.getElementById('help-search-hits')" in SEARCH_JS
+    assert "lien.href = section.id ? '#' + section.id : '#contenu'" in SEARCH_JS
+    assert 'cliquez pour y aller' in SEARCH_JS
+
+
+def test_the_result_list_is_capped_and_says_so():
+    """Une recherche large ramène des dizaines de sections : la liste en montre une part
+    et annonce le reste, plutôt que de repousser la page vers le bas."""
+    assert 'atteintes.slice(0, 14)' in SEARCH_JS
+    assert 'help-hit-more' in SEARCH_JS
+    assert 'plus bas dans la page' in SEARCH_JS
