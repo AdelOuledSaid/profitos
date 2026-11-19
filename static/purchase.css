@@ -631,3 +631,12 @@ details.purchase-panel.pf-more>summary{
 }
 details.purchase-panel.pf-more[open]>summary{margin-bottom:4px}
 details.purchase-panel.pf-more>summary:hover{background:transparent}
+
+/* v526 — État du profil entreprise : ce qui manque pour facturer, dit avant de remplir. */
+.pf-status{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;
+  margin:0 0 20px;padding:13px 16px;border-radius:12px;font-size:14px;line-height:1.5}
+.pf-status strong{font-weight:800}
+.pf-status-todo{border:1px solid rgba(240,180,41,.45);background:rgba(240,180,41,.08);color:#f6e3bb}
+.pf-status-todo strong{color:#f0b429}
+.pf-status-ok{border:1px solid rgba(57,229,140,.40);background:rgba(57,229,140,.07);color:#cfe9da}
+.pf-status-ok strong{color:#39e58c}

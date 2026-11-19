@@ -234,7 +234,13 @@ def register(app):
         from profitos import einvoice_superpdp as _es, superpdp as _sp
         superpdp_row=_es.connection(c,current_entity_id()) if _es.is_active() else None
         c.close()
+        # v526 — Ce qui manque encore pour facturer, dit sur la page elle-même : sans cela,
+        # on remplit, on croit avoir fini, et c'est au refus de la première facture qu'on
+        # apprend qu'il manquait le SIRET ou la ville.
+        from profitos.company_profile import missing_mandatory_fields
+        manquants = missing_mandatory_fields(dict(p) if p else None)
         return render_template('company.html',p=p or {},weinvoice=settings_row,errors=errors,legal_forms=LEGAL_FORMS,
+                               manquants=manquants,
                                weinvoice_configured=weinvoice_is_configured(),weinvoice_env=WEINVOICE_ENV,
                                einvoice_provider=_es.provider(),superpdp=superpdp_row,
                                superpdp_configured=_sp.is_configured(),

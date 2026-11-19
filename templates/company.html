@@ -3,7 +3,20 @@
 <div class="purchase-page">
 <div class="purchase-eyebrow">PROFIL ENTREPRISE</div>
 <h1 class="purchase-title">Profil entreprise</h1>
-<p class="purchase-subtitle">Ces informations figurent sur vos factures (mentions obligatoires). Le filtre géographique des marchés publics fonctionne par département.</p>
+<p class="purchase-subtitle">Ces informations figurent sur vos factures : la loi les y exige, et Veqalio les y reporte tout seul.</p>
+
+{# v526 — L'état de complétude en tête : la page ne disait pas ce qui manquait encore, et
+   l'absence d'un SIRET ou d'une ville n'apparaissait qu'au refus de la première facture. #}
+{% if manquants %}
+<div class="pf-status pf-status-todo" role="status">
+  <strong>Il manque encore {{ manquants|length }} information{{ 's' if manquants|length > 1 }} avant de pouvoir émettre une facture :</strong>
+  <span>{{ manquants|join(', ') }}. Vous pouvez préparer des brouillons en attendant.</span>
+</div>
+{% else %}
+<div class="pf-status pf-status-ok" role="status">
+  <strong>Votre profil est complet.</strong> <span>Vous pouvez émettre des factures conformes.</span>
+</div>
+{% endif %}
 
 <section class="purchase-panel">
   {% set can_edit_company = can_access('settings') %}
