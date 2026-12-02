@@ -1,7 +1,12 @@
-name: Build Veqalio iOS
+name: Build ProfitOS iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      testflight:
+        description: "Envoyer le build signé vers TestFlight (nécessite les 4 secrets APPSTORE_* / APPLE_TEAM_ID)"
+        type: boolean
+        default: false
   push:
     branches: [ main ]
     paths:
@@ -18,7 +23,7 @@ concurrency:
 jobs:
   build-ios-simulator:
     runs-on: macos-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: mobile
@@ -28,11 +33,28 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+      - name: Select Xcode 26 or later
+        working-directory: .
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$XCODE_APP" ]; then
+            echo "Xcode 26 introuvable sur ce runner (Capacitor 8 et l'App Store l'exigent)." >&2
+            ls -d /Applications/Xcode*.app >&2 || true
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
       - name: Generate iOS project
         run: npx cap add ios
+      - name: Generate icons and splash screens
+        continue-on-error: true
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#081020' --splashBackgroundColor '#081020'
+      - name: Apply native settings (privacy strings, push entitlement)
+        run: python3 scripts/patch_native.py ios
       - name: Sync Capacitor
         run: npx cap sync ios
       - name: Build unsigned iOS Simulator app
@@ -50,11 +72,120 @@ jobs:
       - name: Verify simulator app
         run: test -d ios/App/build/Build/Products/Debug-iphonesimulator/App.app
       - name: Package simulator app
-        run: ditto -c -k --sequesterRsrc --keepParent ios/App/build/Build/Products/Debug-iphonesimulator/App.app Veqalio-iOS-Simulator.zip
+        run: ditto -c -k --sequesterRsrc --keepParent ios/App/build/Build/Products/Debug-iphonesimulator/App.app ProfitOS-iOS-Simulator.zip
       - name: Upload iOS Simulator build
         uses: actions/upload-artifact@v4
         with:
-          name: Veqalio-iOS-Simulator
-          path: mobile/Veqalio-iOS-Simulator.zip
+          name: ProfitOS-iOS-Simulator
+          path: mobile/ProfitOS-iOS-Simulator.zip
           if-no-files-found: error
           retention-days: 14
+
+  testflight:
+    # Signature automatique gérée par Apple via une clé API App Store Connect :
+    # aucun certificat .p12 ni profil à exporter à la main.
+    if: github.event_name == 'workflow_dispatch' && inputs.testflight
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check App Store Connect configuration
+        working-directory: .
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for v in KEY_ID ISSUER_ID KEY_P8 TEAM_ID; do
+            [ -n "${!v}" ] || { echo "Secret manquant pour $v" >&2; missing=1; }
+          done
+          [ "$missing" -eq 0 ] || { echo "Configurez les 4 secrets APPSTORE_API_KEY_ID, APPSTORE_API_ISSUER_ID, APPSTORE_API_KEY_P8, APPLE_TEAM_ID." >&2; exit 1; }
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select Xcode 26 or later
+        working-directory: .
+        run: |
+          set -euo pipefail
+          XCODE_APP="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          [ -n "$XCODE_APP" ] || { echo "Xcode 26 introuvable sur ce runner." >&2; exit 1; }
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate iOS project
+        run: npx cap add ios
+      - name: Generate icons and splash screens
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#081020' --splashBackgroundColor '#081020'
+      - name: Apply native settings (privacy strings, push entitlement)
+        run: python3 scripts/patch_native.py ios
+      - name: Sync Capacitor
+        run: npx cap sync ios
+      - name: Write App Store Connect API key
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          KEY_P8: ${{ secrets.APPSTORE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8"
+          chmod 600 "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8"
+      - name: Archive signed app
+        working-directory: mobile/ios/App
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_ENTITLEMENTS=App/App.entitlements \
+            MARKETING_VERSION=1.0.0 \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+      - name: Export and upload to TestFlight
+        working-directory: mobile/ios/App
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"

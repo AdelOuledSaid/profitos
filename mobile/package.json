@@ -1,25 +1,30 @@
 {
   "name": "profitos-mobile",
   "version": "1.0.0",
-  "description": "Veqalio — enveloppe native Capacitor autour de l'application web existante",
+  "description": "ProfitOS — enveloppe native Capacitor autour de l'application web existante",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "sync": "npx cap sync",
+    "assets": "npx capacitor-assets generate --iconBackgroundColor '#081020' --splashBackgroundColor '#081020'",
     "open:ios": "npx cap open ios",
     "open:android": "npx cap open android",
     "add:ios": "npx cap add ios",
     "add:android": "npx cap add android"
   },
   "dependencies": {
-    "@capacitor/core": "^6.1.0",
-    "@capacitor/app": "^6.0.0",
-    "@capacitor/status-bar": "^6.0.0",
-    "@capacitor/splash-screen": "^6.0.0",
-    "@capacitor/push-notifications": "^6.0.0"
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capacitor/push-notifications": "^8.0.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.0",
-    "@capacitor/ios": "^6.1.0",
-    "@capacitor/android": "^6.1.0"
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
+    "@capacitor/android": "^8.0.0"
   }
 }
