@@ -1,0 +1,25 @@
+# v527 — Fins de ligne normalisées.
+#
+# Sans ce fichier, Git sous Windows réécrit les fins de ligne à chaque passage : soixante
+# fichiers de tests sont alors apparus « modifiés » sans qu'une ligne de code ait changé,
+# rendant impossible de distinguer un vrai changement d'un artefact d'outil. Les fichiers
+# du projet sont stockés en LF ; chacun reste libre de son réglage local.
+* text=auto eol=lf
+
+# Scripts Windows : ils doivent garder des fins de ligne CRLF pour s'exécuter.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Fichiers binaires : jamais touchés.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.jks binary
+*.keystore binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

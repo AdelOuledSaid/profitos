@@ -18,6 +18,13 @@ import uuid
 import pytest
 
 import profitos.runtime as rt
+
+# v527 — Dates relatives au jour courant : écrites en dur, elles finissaient par tomber
+# dans le passé et la création des pièces échouait silencieusement.
+_AUJOURD_HUI = rt.paris_today()
+_ECHEANCE = (_AUJOURD_HUI + __import__('datetime').timedelta(days=30)).isoformat()
+_PASSE = (_AUJOURD_HUI - __import__('datetime').timedelta(days=45)).isoformat()
+_RECENT = (_AUJOURD_HUI - __import__('datetime').timedelta(days=15)).isoformat()
 from profitos import create_app
 from profitos.config import DevelopmentConfig
 
@@ -89,7 +96,7 @@ def fill(c, name, copies):
         c.post('/facturation/clients/nouveau', {'name': f'{name} Client {i}', 'email': f'c{i}@example.com',
                                                 'address': '2 rue X, 75002 Paris', 'siren': '732829320'})
         r = c.post('/facturation/nouvelle', {'client_name': f'{name} Client {i}', 'client_address': '2 rue X\n75002 Paris',
-                                             'client_siren': '732829320', 'due_date': '2026-11-30', 'service_date': '2026-10-01',
+                                             'client_siren': '732829320', 'due_date': _ECHEANCE, 'service_date': _PASSE,
                                              'operation_nature': 'services', 'label_1': f'{name} mission', 'qty_1': '1',
                                              'price_1': '1000', 'vat_1': '20'})
         inv = re.search(r'/facturation/(\d+)', r.headers.get('Location', ''))
@@ -97,10 +104,10 @@ def fill(c, name, copies):
             c.post(f'/facturation/{inv.group(1)}/marquer-emise')
             c.post(f'/facturation/{inv.group(1)}/reglement', {'amount': '200', 'payment_date': rt.paris_today().isoformat(), 'payment_method': 'bank'})
         c.post('/facturation/devis/nouveau', {'client_name': f'{name} Client {i}', 'client_address': '2 rue X',
-                                              'valid_until': '2026-11-30', 'operation_nature': 'services', 'label_1': f'{name} devis',
+                                              'valid_until': _ECHEANCE, 'operation_nature': 'services', 'label_1': f'{name} devis',
                                               'qty_1': '1', 'price_1': '500', 'vat_1': '20'})
         c.post('/facturation/achats/nouvelle', {'supplier_name': f'{name} Fournisseur {i}', 'invoice_number': f'F-{name}-{i}',
-                                                'issue_date': '2026-10-01', 'due_date': '2026-10-31', 'subtotal': '100',
+                                                'issue_date': _PASSE, 'due_date': _RECENT, 'subtotal': '100',
                                                 'vat_amount': '20', 'category': 'autre',
                                                 'document': (io.BytesIO(PDF.replace(b'Zorglubium', name.encode())), f'{name}-{i}.pdf')},
                content_type='multipart/form-data')
@@ -110,7 +117,7 @@ def fill(c, name, copies):
                                                  'purchase_amount': '1 500,00', 'asset_account': '218300', 'depreciation_account': '281830',
                                                  'useful_life_years': '3',
                                                  'method': 'linear'})
-        c.post('/comptabilite/ecritures/nouvelle', {'journal': 'OD', 'entry_date': '2026-10-02', 'label': f'{name} écriture {i}',
+        c.post('/comptabilite/ecritures/nouvelle', {'journal': 'OD', 'entry_date': _PASSE, 'label': f'{name} écriture {i}',
                                                     'compte_0': '606400', 'debit_0': '10', 'compte_1': '512000', 'credit_1': '10'})
     bank = ("Date;Libellé;Débit;Crédit;Solde\r\n" + ''.join(
         f"0{i + 1}/10/2026;VIR {name.upper()} {i};;1 200,00;{5000 + i}\r\n" for i in range(copies)))
@@ -193,7 +200,7 @@ def test_aucune_fuite_entre_entreprises(app):
     assert not leaks, leaks
 
     garbage = {'amount': '1', 'label': 'x', 'name': 'x', 'status': 'paid', 'reason': 'x', 'note': 'x' * 12, 'verified': '1',
-               'payment_date': '2026-10-05', 'filed_on': '2026-10-05', 'entry_date': '2026-10-05'}
+               'payment_date': _RECENT, 'filed_on': _RECENT, 'entry_date': _RECENT}
     for rule in sorted(app.url_map.iter_rules(), key=lambda r: r.rule):
         if 'POST' not in rule.methods or not rule.arguments or any(k in rule.rule for k in SKIP_POST):
             continue

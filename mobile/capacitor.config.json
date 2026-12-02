@@ -1,10 +1,10 @@
 {
   "appId": "fr.profitos.app",
-  "appName": "ProfitOS",
+  "appName": "Veqalio",
   "webDir": "www",
   "appendUserAgent": "ProfitOSMobile",
   "server": {
-    "url": "https://app.profitos.fr",
+    "url": "https://veqalio.com",
     "cleartext": false,
     "allowNavigation": [
       "*.powens.com",

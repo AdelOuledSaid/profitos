@@ -1,12 +1,35 @@
 """v472 — « Votre semaine » en tête du rapport du lundi : encaissements, paiements,
 échéances fiscales et alertes de la veille."""
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 
 import profitos.runtime as rt
 from profitos import market_watch as MW
 from test_v470_encaissement import app, flashes, issue_invoice, post, signup  # noqa: F401
+
+
+# v527 — Ces deux contrôles supposaient qu'aucune échéance fiscale ne tombe dans les
+# quatorze jours. C'est vrai 332 jours sur 366, mais pas début décembre, où l'acompte du
+# 15 approche : ils se mettaient alors à échouer tout seuls, sans qu'une ligne de code ait
+# bougé, et le rappel qu'ils dénonçaient était parfaitement correct. Le jour est donc figé.
+JOUR_CALME = date(2026, 10, 7)   # mercredi sans échéance fiscale dans les quatorze jours
+
+
+def fige_le_jour(monkeypatch):
+    """Fige le jour dans tous les modules qui l'ont importé.
+
+    `paris_today` est importée par nom dans plusieurs modules (runtime, accounting,
+    receivables, automation…) : chacun en garde sa propre référence, et n'en patcher
+    qu'une laisse le reste du calcul sur l'horloge réelle — une facture « sous 7 jours »
+    se retrouve alors comptée comme échue.
+    """
+    import sys
+    for module in list(sys.modules.values()):
+        if getattr(module, '__name__', '').startswith('profitos') and \
+                callable(getattr(module, 'paris_today', None)):
+            monkeypatch.setattr(module, 'paris_today', lambda: JOUR_CALME)
+    monkeypatch.setattr(rt, 'paris_today', lambda: JOUR_CALME)
 
 
 def week_html(app, org, monkeypatch):
@@ -22,6 +45,7 @@ def week_html(app, org, monkeypatch):
 
 
 def test_votre_semaine(app, monkeypatch):
+    fige_le_jour(monkeypatch)
     cl, org = signup(app)
     today = rt.paris_today()
     late = issue_invoice(cl, 'a@example.com', price='1000')          # 1 200 € TTC
@@ -57,6 +81,7 @@ def test_votre_semaine(app, monkeypatch):
 
 
 def test_semaine_calme(app, monkeypatch):
+    fige_le_jour(monkeypatch)
     cl, org = signup(app)
     digest, html = week_html(app, org, monkeypatch)
     assert not digest['week']['has_signal'] and digest['week']['watch'] == []      # veille jamais configurée
